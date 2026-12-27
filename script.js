@@ -6,13 +6,16 @@ import {
   getAuth,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  updateProfile
+  GoogleAuthProvider,
+  signInWithPopup,
+  updateProfile,
+  onAuthStateChanged
 } from
   "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-/* =================================
+/* =====================================
    FIREBASE CONFIGURATION
-================================= */
+===================================== */
 
 const firebaseConfig = {
   apiKey: "AIzaSyB_moa7PLaCznxvkPK7zBrGJr8eg42csHM",
@@ -24,27 +27,32 @@ const firebaseConfig = {
   measurementId: "G-KZTY25GFJY"
 };
 
-/* =================================
-   INITIALIZE FIREBASE
-================================= */
-
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 
-/* =================================
-   REDIRECT URL
-================================= */
+/* =====================================
+   REDIRECT DESTINATION
+===================================== */
 
+// Replace this with your PUBLISHED BETA WALLETS LANDING PAGE URL.
 const LANDING_PAGE_URL = "YOUR-LANDING-PAGE-URL";
 
-/* =================================
-   HTML ELEMENTS
-================================= */
+/* =====================================
+   GOOGLE PROVIDER
+===================================== */
+
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({
+  prompt: "select_account"
+});
+
+/* =====================================
+   ELEMENTS
+===================================== */
 
 const authForm = document.getElementById("authForm");
-
 const signupTab = document.getElementById("signupTab");
-const loginTab = document.getElementById("loginTab");
+const signinTab = document.getElementById("signinTab");
 
 const formTitle = document.getElementById("formTitle");
 const formSubtitle = document.getElementById("formSubtitle");
@@ -55,137 +63,161 @@ const confirmField = document.getElementById("confirmField");
 const nameInput = document.getElementById("name");
 const emailInput = document.getElementById("email");
 const passwordInput = document.getElementById("password");
-const confirmPasswordInput =
-  document.getElementById("confirmPassword");
+const confirmInput = document.getElementById("confirmPassword");
 
 const submitBtn = document.getElementById("submitBtn");
+const googleBtn = document.getElementById("googleBtn");
 const messageBox = document.getElementById("message");
 
-let currentMode = "signup";
+/* =====================================
+   STATE
+===================================== */
 
-/* =================================
-   MESSAGE HANDLER
-================================= */
+let currentMode = "signup";
+let redirecting = false;
+
+/* =====================================
+   MESSAGE DISPLAY
+===================================== */
 
 function showMessage(message, type = "error") {
   messageBox.textContent = message;
   messageBox.className = `message ${type}`;
 }
 
-/* =================================
-   SWITCH SIGNUP / SIGN IN
-================================= */
+function clearMessage() {
+  messageBox.textContent = "";
+  messageBox.className = "message";
+}
+
+/* =====================================
+   REDIRECT
+===================================== */
+
+function redirectToLanding() {
+  if (redirecting) return;
+
+  redirecting = true;
+  showMessage("Success! Redirecting to BETA WALLETS...", "success");
+
+  setTimeout(() => {
+    window.location.replace(LANDING_PAGE_URL);
+  }, 1000);
+}
+
+/* =====================================
+   SWITCH SIGNUP / SIGNIN
+===================================== */
 
 function setMode(mode) {
   currentMode = mode;
+  clearMessage();
 
   const isSignup = mode === "signup";
 
   signupTab.classList.toggle("active", isSignup);
-  loginTab.classList.toggle("active", !isSignup);
+  signinTab.classList.toggle("active", !isSignup);
 
   nameField.style.display = isSignup ? "block" : "none";
   confirmField.style.display = isSignup ? "block" : "none";
 
   nameInput.required = isSignup;
-  confirmPasswordInput.required = isSignup;
+  confirmInput.required = isSignup;
 
   passwordInput.autocomplete = isSignup
     ? "new-password"
     : "current-password";
 
-  confirmPasswordInput.value = "";
-
   formTitle.textContent = isSignup
-    ? "Create Your Account."
-    : "Welcome Back.";
+    ? "Create Your Account"
+    : "Welcome Back";
 
   formSubtitle.textContent = isSignup
-    ? "Join our little world of pretty things and everyday essentials."
-    : "Sign in and continue exploring BETA.";
+    ? "Join the BETA family and discover your new favorite essentials."
+    : "Welcome back! Sign in to continue your BETA experience.";
 
   submitBtn.textContent = isSignup
     ? "CREATE ACCOUNT ♡"
     : "SIGN IN ♡";
-
-  showMessage("");
 }
 
 signupTab.addEventListener("click", () => setMode("signup"));
-loginTab.addEventListener("click", () => setMode("login"));
+signinTab.addEventListener("click", () => setMode("signin"));
 
-/* =================================
+/* =====================================
    SHOW / HIDE PASSWORD
-================================= */
+===================================== */
 
-document.querySelectorAll(".toggle-password").forEach(button => {
+document.querySelectorAll(".show-password").forEach(button => {
   button.addEventListener("click", () => {
     const input = document.getElementById(button.dataset.target);
-    const showing = input.type === "text";
 
-    input.type = showing ? "password" : "text";
-    button.textContent = showing ? "SHOW" : "HIDE";
+    const isPassword = input.type === "password";
+
+    input.type = isPassword ? "text" : "password";
+    button.textContent = isPassword ? "HIDE" : "SHOW";
   });
 });
 
-/* =================================
+/* =====================================
    FRIENDLY FIREBASE ERRORS
-================================= */
+===================================== */
 
-function getFriendlyError(error) {
-  const errors = {
-    "auth/email-already-in-use":
-      "An account already exists with this email. Please sign in instead.",
+function getErrorMessage(error) {
+  switch (error.code) {
+    case "auth/email-already-in-use":
+      return "This email already has an account. Please sign in instead.";
 
-    "auth/invalid-email":
-      "Please enter a valid email address.",
+    case "auth/invalid-email":
+      return "Please enter a valid email address.";
 
-    "auth/weak-password":
-      "Please choose a stronger password with at least 6 characters.",
+    case "auth/weak-password":
+      return "Please choose a stronger password.";
 
-    "auth/user-not-found":
-      "No account was found with this email.",
+    case "auth/user-not-found":
+    case "auth/wrong-password":
+    case "auth/invalid-credential":
+      return "Incorrect email or password. Please try again.";
 
-    "auth/invalid-credential":
-      "Incorrect email or password. Please check your details.",
+    case "auth/popup-closed-by-user":
+      return "Google sign-in was cancelled.";
 
-    "auth/wrong-password":
-      "Incorrect password. Please try again.",
+    case "auth/popup-blocked":
+      return "Your browser blocked the Google sign-in popup. Allow popups and try again.";
 
-    "auth/too-many-requests":
-      "Too many attempts. Please wait before trying again.",
+    case "auth/unauthorized-domain":
+      return "This website domain is not authorized in Firebase Authentication.";
 
-    "auth/network-request-failed":
-      "Network error. Please check your internet connection.",
+    case "auth/network-request-failed":
+      return "Network error. Please check your internet connection.";
 
-    "auth/operation-not-allowed":
-      "Enable Email/Password authentication in Firebase.",
+    case "auth/too-many-requests":
+      return "Too many attempts. Please try again later.";
 
-    "auth/invalid-api-key":
-      "Firebase API key is invalid. Check your Firebase configuration."
-  };
-
-  return errors[error.code] ||
-    error.message ||
-    "Something went wrong. Please try again.";
+    default:
+      return error.message || "Something went wrong. Please try again.";
+  }
 }
 
-/* =================================
-   SIGN UP AND SIGN IN
-================================= */
+/* =====================================
+   EMAIL SIGNUP / SIGNIN
+===================================== */
 
 authForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
+  if (redirecting) return;
+
+  clearMessage();
+
   const email = emailInput.value.trim();
   const password = passwordInput.value;
   const name = nameInput.value.trim();
-  const confirmPassword = confirmPasswordInput.value;
+  const confirmPassword = confirmInput.value;
 
   if (currentMode === "signup") {
-
     if (!name) {
-      showMessage("Please enter your name.");
+      showMessage("Please enter your full name.");
       return;
     }
 
@@ -193,67 +225,94 @@ authForm.addEventListener("submit", async (event) => {
       showMessage("Your passwords do not match.");
       return;
     }
-
-    if (password.length < 6) {
-      showMessage("Password must contain at least 6 characters.");
-      return;
-    }
   }
 
   submitBtn.disabled = true;
+  googleBtn.disabled = true;
   submitBtn.textContent = "PLEASE WAIT...";
 
   try {
-
     if (currentMode === "signup") {
 
-      // CREATE ACCOUNT
-      const userCredential =
-        await createUserWithEmailAndPassword(
-          auth,
-          email,
-          password
-        );
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        email,
+        password
+      );
 
-      // SAVE USER NAME
       await updateProfile(userCredential.user, {
         displayName: name
       });
 
-      showMessage(
-        "Your BETA account has been created! Redirecting...",
-        "success"
-      );
+      redirectToLanding();
 
     } else {
 
-      // SIGN IN
       await signInWithEmailAndPassword(
         auth,
         email,
         password
       );
 
-      showMessage(
-        "Welcome back! Redirecting...",
-        "success"
-      );
+      redirectToLanding();
+
     }
 
-    // REDIRECT AFTER SUCCESS
-    setTimeout(() => {
-      window.location.replace(LANDING_PAGE_URL);
-    }, 1200);
-
   } catch (error) {
-
-    showMessage(getFriendlyError(error));
+    showMessage(getErrorMessage(error));
 
     submitBtn.disabled = false;
+    googleBtn.disabled = false;
 
     submitBtn.textContent = currentMode === "signup"
       ? "CREATE ACCOUNT ♡"
       : "SIGN IN ♡";
+  }
+});
+
+/* =====================================
+   GOOGLE SIGN IN
+===================================== */
+
+googleBtn.addEventListener("click", async () => {
+
+  if (redirecting) return;
+
+  clearMessage();
+
+  googleBtn.disabled = true;
+  submitBtn.disabled = true;
+  googleBtn.textContent = "CONNECTING TO GOOGLE...";
+
+  try {
+
+    await signInWithPopup(auth, googleProvider);
+
+    redirectToLanding();
+
+  } catch (error) {
+
+    showMessage(getErrorMessage(error));
+
+    googleBtn.disabled = false;
+    submitBtn.disabled = false;
+
+    googleBtn.innerHTML =
+      '<span class="google-icon">G</span> Continue with Google';
+
+  }
+
+});
+
+/* =====================================
+   CHECK EXISTING AUTHENTICATION
+===================================== */
+
+// If the user is already signed in, redirect them.
+
+onAuthStateChanged(auth, (user) => {
+  if (user && !redirecting) {
+    redirectToLanding();
   }
 });
 ```
