@@ -13,9 +13,7 @@ import {
 } from
   "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-/* =====================================
-   FIREBASE CONFIGURATION
-===================================== */
+/* FIREBASE CONFIG */
 
 const firebaseConfig = {
   apiKey: "AIzaSyB_moa7PLaCznxvkPK7zBrGJr8eg42csHM",
@@ -30,32 +28,23 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 
-/* =====================================
-   REDIRECT DESTINATION
-===================================== */
+/* REDIRECT URL */
 
-// Replace this with your PUBLISHED BETA WALLETS LANDING PAGE URL.
+// Replace with your published BETA WALLETS landing page.
 const LANDING_PAGE_URL = "YOUR-LANDING-PAGE-URL";
 
-/* =====================================
-   GOOGLE PROVIDER
-===================================== */
+/* GOOGLE */
 
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({
   prompt: "select_account"
 });
 
-/* =====================================
-   ELEMENTS
-===================================== */
+/* ELEMENTS */
 
 const authForm = document.getElementById("authForm");
 const signupTab = document.getElementById("signupTab");
 const signinTab = document.getElementById("signinTab");
-
-const formTitle = document.getElementById("formTitle");
-const formSubtitle = document.getElementById("formSubtitle");
 
 const nameField = document.getElementById("nameField");
 const confirmField = document.getElementById("confirmField");
@@ -65,20 +54,17 @@ const emailInput = document.getElementById("email");
 const passwordInput = document.getElementById("password");
 const confirmInput = document.getElementById("confirmPassword");
 
+const formTitle = document.getElementById("formTitle");
+const formSubtitle = document.getElementById("formSubtitle");
+
 const submitBtn = document.getElementById("submitBtn");
 const googleBtn = document.getElementById("googleBtn");
 const messageBox = document.getElementById("message");
 
-/* =====================================
-   STATE
-===================================== */
-
 let currentMode = "signup";
 let redirecting = false;
 
-/* =====================================
-   MESSAGE DISPLAY
-===================================== */
+/* MESSAGE */
 
 function showMessage(message, type = "error") {
   messageBox.textContent = message;
@@ -90,26 +76,40 @@ function clearMessage() {
   messageBox.className = "message";
 }
 
-/* =====================================
-   REDIRECT
-===================================== */
+/* LOADING */
+
+function setLoading(loading) {
+  submitBtn.disabled = loading;
+  googleBtn.disabled = loading;
+
+  if (loading) {
+    submitBtn.textContent = "PLEASE WAIT...";
+    googleBtn.textContent = "CONNECTING...";
+  } else {
+    submitBtn.textContent =
+      currentMode === "signup" ? "CREATE ACCOUNT ♡" : "SIGN IN ♡";
+
+    googleBtn.innerHTML =
+      '<span class="google-icon">G</span> Continue with Google';
+  }
+}
+
+/* REDIRECT */
 
 function redirectToLanding() {
   if (redirecting) return;
 
   redirecting = true;
-  showMessage("Success! Redirecting to BETA WALLETS...", "success");
+  showMessage("Authentication successful! Redirecting...", "success");
 
-  setTimeout(() => {
-    window.location.replace(LANDING_PAGE_URL);
-  }, 1000);
+  window.location.replace(LANDING_PAGE_URL);
 }
 
-/* =====================================
-   SWITCH SIGNUP / SIGNIN
-===================================== */
+/* SWITCH TABS */
 
 function setMode(mode) {
+  if (redirecting) return;
+
   currentMode = mode;
   clearMessage();
 
@@ -136,74 +136,72 @@ function setMode(mode) {
     ? "Join the BETA family and discover your new favorite essentials."
     : "Welcome back! Sign in to continue your BETA experience.";
 
-  submitBtn.textContent = isSignup
-    ? "CREATE ACCOUNT ♡"
-    : "SIGN IN ♡";
+  setLoading(false);
 }
 
-signupTab.addEventListener("click", () => setMode("signup"));
-signinTab.addEventListener("click", () => setMode("signin"));
+signupTab.addEventListener("click", () => {
+  setMode("signup");
+});
 
-/* =====================================
-   SHOW / HIDE PASSWORD
-===================================== */
+signinTab.addEventListener("click", () => {
+  setMode("signin");
+});
+
+/* SHOW / HIDE PASSWORD */
 
 document.querySelectorAll(".show-password").forEach(button => {
   button.addEventListener("click", () => {
     const input = document.getElementById(button.dataset.target);
+    const isHidden = input.type === "password";
 
-    const isPassword = input.type === "password";
-
-    input.type = isPassword ? "text" : "password";
-    button.textContent = isPassword ? "HIDE" : "SHOW";
+    input.type = isHidden ? "text" : "password";
+    button.textContent = isHidden ? "HIDE" : "SHOW";
   });
 });
 
-/* =====================================
-   FRIENDLY FIREBASE ERRORS
-===================================== */
+/* ERROR HANDLING */
 
 function getErrorMessage(error) {
-  switch (error.code) {
-    case "auth/email-already-in-use":
-      return "This email already has an account. Please sign in instead.";
+  const errors = {
+    "auth/email-already-in-use":
+      "This email already has an account. Please sign in.",
 
-    case "auth/invalid-email":
-      return "Please enter a valid email address.";
+    "auth/invalid-email":
+      "Please enter a valid email address.",
 
-    case "auth/weak-password":
-      return "Please choose a stronger password.";
+    "auth/weak-password":
+      "Your password must be at least 6 characters.",
 
-    case "auth/user-not-found":
-    case "auth/wrong-password":
-    case "auth/invalid-credential":
-      return "Incorrect email or password. Please try again.";
+    "auth/invalid-credential":
+      "Incorrect email or password.",
 
-    case "auth/popup-closed-by-user":
-      return "Google sign-in was cancelled.";
+    "auth/user-not-found":
+      "No account found with this email.",
 
-    case "auth/popup-blocked":
-      return "Your browser blocked the Google sign-in popup. Allow popups and try again.";
+    "auth/wrong-password":
+      "Incorrect password.",
 
-    case "auth/unauthorized-domain":
-      return "This website domain is not authorized in Firebase Authentication.";
+    "auth/popup-closed-by-user":
+      "Google sign-in was cancelled.",
 
-    case "auth/network-request-failed":
-      return "Network error. Please check your internet connection.";
+    "auth/popup-blocked":
+      "Allow popups in your browser to use Google sign-in.",
 
-    case "auth/too-many-requests":
-      return "Too many attempts. Please try again later.";
+    "auth/unauthorized-domain":
+      "Add this website domain to Firebase Authorized domains.",
 
-    default:
-      return error.message || "Something went wrong. Please try again.";
-  }
+    "auth/network-request-failed":
+      "Check your internet connection and try again."
+  };
+
+  return errors[error.code] ||
+    error.message ||
+    "Something went wrong. Please try again.";
 }
 
-/* =====================================
-   EMAIL SIGNUP / SIGNIN
-===================================== */
+/* EMAIL AUTHENTICATION */
 
-authForm.addEventListener("submit", async (event) => {
+authForm.addEventListener("submit", async event => {
   event.preventDefault();
 
   if (redirecting) return;
@@ -213,7 +211,6 @@ authForm.addEventListener("submit", async (event) => {
   const email = emailInput.value.trim();
   const password = passwordInput.value;
   const name = nameInput.value.trim();
-  const confirmPassword = confirmInput.value;
 
   if (currentMode === "signup") {
     if (!name) {
@@ -221,33 +218,29 @@ authForm.addEventListener("submit", async (event) => {
       return;
     }
 
-    if (password !== confirmPassword) {
-      showMessage("Your passwords do not match.");
+    if (password !== confirmInput.value) {
+      showMessage("Passwords do not match.");
       return;
     }
   }
 
-  submitBtn.disabled = true;
-  googleBtn.disabled = true;
-  submitBtn.textContent = "PLEASE WAIT...";
+  setLoading(true);
 
   try {
     if (currentMode === "signup") {
-
-      const userCredential = await createUserWithEmailAndPassword(
+      const result = await createUserWithEmailAndPassword(
         auth,
         email,
         password
       );
 
-      await updateProfile(userCredential.user, {
+      await updateProfile(result.user, {
         displayName: name
       });
 
       redirectToLanding();
 
     } else {
-
       await signInWithEmailAndPassword(
         auth,
         email,
@@ -255,62 +248,35 @@ authForm.addEventListener("submit", async (event) => {
       );
 
       redirectToLanding();
-
     }
 
   } catch (error) {
     showMessage(getErrorMessage(error));
-
-    submitBtn.disabled = false;
-    googleBtn.disabled = false;
-
-    submitBtn.textContent = currentMode === "signup"
-      ? "CREATE ACCOUNT ♡"
-      : "SIGN IN ♡";
+    setLoading(false);
   }
 });
 
-/* =====================================
-   GOOGLE SIGN IN
-===================================== */
+/* GOOGLE SIGN IN */
 
 googleBtn.addEventListener("click", async () => {
-
   if (redirecting) return;
 
   clearMessage();
-
-  googleBtn.disabled = true;
-  submitBtn.disabled = true;
-  googleBtn.textContent = "CONNECTING TO GOOGLE...";
+  setLoading(true);
 
   try {
-
     await signInWithPopup(auth, googleProvider);
-
     redirectToLanding();
 
   } catch (error) {
-
     showMessage(getErrorMessage(error));
-
-    googleBtn.disabled = false;
-    submitBtn.disabled = false;
-
-    googleBtn.innerHTML =
-      '<span class="google-icon">G</span> Continue with Google';
-
+    setLoading(false);
   }
-
 });
 
-/* =====================================
-   CHECK EXISTING AUTHENTICATION
-===================================== */
+/* AUTH STATE */
 
-// If the user is already signed in, redirect them.
-
-onAuthStateChanged(auth, (user) => {
+onAuthStateChanged(auth, user => {
   if (user && !redirecting) {
     redirectToLanding();
   }
