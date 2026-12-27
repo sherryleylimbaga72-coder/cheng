@@ -17,13 +17,12 @@ import {
 // =====================================
 
 const firebaseConfig = {
-  apiKey: "AIzaSyB_moa7PLaCznxvkPK7zBrGJr8eg42csHM",
-  authDomain: "cheng-e44f2.firebaseapp.com",
-  projectId: "cheng-e44f2",
-  storageBucket: "cheng-e44f2.firebasestorage.app",
-  messagingSenderId: "566800517061",
-  appId: "1:566800517061:web:09e9cbc47165c498fa2dac",
-  measurementId: "G-KZTY25GFJY"
+  apiKey: "AIzaSyDrFhFj3J28WF6S1e6c4BXatXGk3Fl3O-g",
+  authDomain: "cheng-2.firebaseapp.com",
+  projectId: "cheng-2",
+  storageBucket: "cheng-2.firebasestorage.app",
+  messagingSenderId: "168003426009",
+  appId: "1:168003426009:web:7bb40dac089068447590c8"
 };
 
 // =====================================
@@ -72,7 +71,7 @@ const backLink = document.getElementById("backLink");
 let currentMode = "signup";
 
 // =====================================
-// MESSAGE DISPLAY
+// MESSAGE HANDLING
 // =====================================
 
 function showMessage(text, type = "error") {
@@ -80,29 +79,28 @@ function showMessage(text, type = "error") {
 
   message.textContent = text;
   message.className = `message ${type}`;
-  message.style.display = "block";
 }
 
 function clearMessage() {
   if (!message) return;
 
   message.textContent = "";
-  message.style.display = "none";
+  message.className = "message";
 }
 
 // =====================================
-// BUTTON LOADING
+// LOADING STATE
 // =====================================
 
-function setLoading(loading, text = "Please wait...") {
-  if (!submitBtn) return;
-
-  submitBtn.disabled = loading;
-  submitBtn.textContent = loading
-    ? text
-    : currentMode === "signup"
-      ? "Create Account"
-      : "Sign In";
+function setLoading(loading) {
+  if (submitBtn) {
+    submitBtn.disabled = loading;
+    submitBtn.textContent = loading
+      ? "PLEASE WAIT..."
+      : currentMode === "signup"
+        ? "CREATE ACCOUNT ♡"
+        : "SIGN IN ♡";
+  }
 
   if (googleBtn) {
     googleBtn.disabled = loading;
@@ -110,7 +108,7 @@ function setLoading(loading, text = "Please wait...") {
 }
 
 // =====================================
-// REDIRECT AFTER SUCCESS
+// REDIRECT
 // =====================================
 
 function redirectToLanding() {
@@ -118,7 +116,7 @@ function redirectToLanding() {
 }
 
 // =====================================
-// AUTH MODE SWITCHING
+// SWITCH SIGNUP / SIGNIN
 // =====================================
 
 function setMode(mode) {
@@ -127,17 +125,19 @@ function setMode(mode) {
 
   const isSignup = mode === "signup";
 
-  if (signupTab) signupTab.classList.toggle("active", isSignup);
-  if (signinTab) signinTab.classList.toggle("active", !isSignup);
+  signupTab?.classList.toggle("active", isSignup);
+  signinTab?.classList.toggle("active", !isSignup);
 
   if (formTitle) {
-    formTitle.textContent = isSignup ? "Create Your Account" : "Welcome Back";
+    formTitle.textContent = isSignup
+      ? "Create Your Account"
+      : "Welcome Back";
   }
 
   if (formSubtitle) {
     formSubtitle.textContent = isSignup
-      ? "Join the BETA WALLETS community."
-      : "Sign in to continue.";
+      ? "Join our little world of pretty things."
+      : "Welcome back to BETA WALLETS.";
   }
 
   if (nameField) nameField.style.display = isSignup ? "block" : "none";
@@ -146,16 +146,14 @@ function setMode(mode) {
   if (nameInput) nameInput.required = isSignup;
   if (confirmPasswordInput) confirmPasswordInput.required = isSignup;
 
-  if (submitBtn) {
-    submitBtn.textContent = isSignup ? "Create Account" : "Sign In";
-  }
+  setLoading(false);
 }
 
 signupTab?.addEventListener("click", () => setMode("signup"));
 signinTab?.addEventListener("click", () => setMode("signin"));
 
 // =====================================
-// EMAIL SIGN UP / SIGN IN
+// EMAIL SIGNUP / SIGNIN
 // =====================================
 
 authForm?.addEventListener("submit", async (event) => {
@@ -179,7 +177,7 @@ authForm?.addEventListener("submit", async (event) => {
     }
 
     if (password.length < 6) {
-      showMessage("Your password must be at least 6 characters.");
+      showMessage("Password must contain at least 6 characters.");
       return;
     }
 
@@ -209,17 +207,17 @@ authForm?.addEventListener("submit", async (event) => {
     } else {
       await signInWithEmailAndPassword(auth, email, password);
 
-      showMessage("Signed in successfully! Redirecting...", "success");
+      showMessage("Welcome back! Redirecting...", "success");
     }
 
-    setTimeout(redirectToLanding, 900);
+    setTimeout(redirectToLanding, 1000);
 
   } catch (error) {
-    console.error("Authentication error:", error);
+    console.error("Firebase authentication error:", error);
 
     const errors = {
       "auth/email-already-in-use":
-        "This email already has an account. Please sign in instead.",
+        "This email already has an account. Please sign in.",
       "auth/invalid-email":
         "Please enter a valid email address.",
       "auth/weak-password":
@@ -227,17 +225,19 @@ authForm?.addEventListener("submit", async (event) => {
       "auth/invalid-credential":
         "Incorrect email or password. Please try again.",
       "auth/user-not-found":
-        "No account found with this email. Please sign up first.",
+        "No account found. Please sign up first.",
       "auth/wrong-password":
         "Incorrect password. Please try again.",
       "auth/too-many-requests":
         "Too many attempts. Please try again later.",
       "auth/network-request-failed":
-        "Network error. Check your internet connection."
+        "Network error. Check your internet connection.",
+      "auth/operation-not-allowed":
+        "Email and Password sign-in is not enabled in Firebase."
     };
 
     showMessage(
-      errors[error.code] || error.message || "Something went wrong. Please try again."
+      errors[error.code] || "Something went wrong. Please try again."
     );
 
     setLoading(false);
@@ -259,10 +259,10 @@ googleBtn?.addEventListener("click", async () => {
 
     showMessage("Google sign-in successful! Redirecting...", "success");
 
-    setTimeout(redirectToLanding, 900);
+    setTimeout(redirectToLanding, 1000);
 
   } catch (error) {
-    console.error("Google sign-in error:", error);
+    console.error("Google authentication error:", error);
 
     const errors = {
       "auth/popup-closed-by-user":
@@ -270,13 +270,13 @@ googleBtn?.addEventListener("click", async () => {
       "auth/popup-blocked":
         "Your browser blocked the popup. Allow popups and try again.",
       "auth/unauthorized-domain":
-        "This domain is not authorized in Firebase Authentication.",
-      "auth/account-exists-with-different-credential":
-        "An account already exists with this email using another sign-in method."
+        "Add your Vercel domain to Firebase Authorized domains.",
+      "auth/operation-not-allowed":
+        "Google sign-in is not enabled in Firebase."
     };
 
     showMessage(
-      errors[error.code] || error.message || "Google sign-in failed."
+      errors[error.code] || "Google sign-in failed. Please try again."
     );
 
     setLoading(false);
@@ -284,20 +284,18 @@ googleBtn?.addEventListener("click", async () => {
 });
 
 // =====================================
-// PASSWORD SHOW / HIDE
+// SHOW / HIDE PASSWORD
 // =====================================
 
 document.querySelectorAll(".toggle-password").forEach((button) => {
   button.addEventListener("click", () => {
-    const targetId = button.dataset.target;
-    const field = document.getElementById(targetId);
+    const field = document.getElementById(button.dataset.target);
 
     if (!field) return;
 
-    const isPassword = field.type === "password";
-    field.type = isPassword ? "text" : "password";
-
-    button.textContent = isPassword ? "Hide" : "Show";
+    const show = field.type === "password";
+    field.type = show ? "text" : "password";
+    button.textContent = show ? "Hide" : "Show";
   });
 });
 
@@ -311,7 +309,7 @@ backLink?.addEventListener("click", (event) => {
 });
 
 // =====================================
-// INITIAL MODE
+// INITIALIZE
 // =====================================
 
 setMode("signup");
